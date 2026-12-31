@@ -20,8 +20,8 @@ let [,invite,token]=location.hash.match(/^#(\d{6})(?:-([01][0-9a-f]{64}))?$/)||[
 function home(msg=''){
  document.exitPointerLock?.();clearTimeout(timeout);let old=peer;peer=null;old?.destroy();links.clear()
  state=view=hostLink=null;me=0;solo=false;room=''
- $('stage').textContent='余晖大厦';$('timer').textContent='● 下班前 5 分钟'
- tip.textContent='WASD 移动 · 鼠标拖动或 ← → 转身 · 点击画面锁定鼠标，Esc 释放'
+ $('stage').textContent='余晖大厦 · 26F';$('timer').textContent='● 下班前 5 分钟'
+ tip.textContent='WASD 移动 · M 导览 · C 蹲下 · F 搜柜 / 藏身 · 点击锁定鼠标，Esc 释放'
  panel.innerHTML='<h2>选择你的角色</h2><div class="choose"><button id="prev" aria-label="上一只">‹</button>'+portrait+'<button id="next" aria-label="下一只">›</button></div><div class="center" id="spec"></div><label>摸鱼代号<input id="nick" maxlength="10"></label><button class="gold" id="create">创建房间</button><button id="join">加入房间</button><button id="backup">直连建房 · 六位房间号</button><div class="duo"><button class="mint" id="practice">练习追捕</button><button id="escape">练习逃跑</button></div><small class="center">2–6 人联机 · 实时追逃 · 68 秒</small>'
  function change(v){skin=(skin+v+6)%6;$("spec").textContent=names[skin]+' · '+skills[skin][0]+'　'+skills[skin][2];avatar(panel.querySelector('canvas'),skin);$('nick').placeholder=names[skin]+'部长'}
  change(0);$('nick').value=nick
@@ -54,7 +54,7 @@ function connect(code,backup=false){
  room=code||String(100000+rnd(900000))
  panel.innerHTML='<h2>正在连接…</h2><p>请保持页面打开</p><button id="cancel">取消</button>'
  $('cancel').onclick=()=>home();note.textContent=''
- const id='officats26-v3-'+room
+ const id='officats26-v5-'+room
  if(!backup&&!window.Peer)return home('联机组件加载失败，请刷新')
  let p
  try{p=peer=backup?new Relay(!!code,relayKey):new Peer(code?undefined:id)}

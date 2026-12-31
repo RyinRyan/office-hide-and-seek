@@ -1,47 +1,46 @@
 // World axes: simulation (x,y,z) maps to Three.js (x,z,y).
 const T=THREE,world=new T.Scene(),camera=new T.PerspectiveCamera(76,1200/840,1,2400)
 let gpu
-try{gpu=new T.WebGLRenderer({antialias:true});gpu.setSize(960,672)}catch{}
+try{gpu=new T.WebGLRenderer({antialias:true});gpu.setSize(1200,840)}catch{}
 world.background=new T.Color('#ffd4a1');world.fog=new T.FogExp2('#ffcfb0',.00112)
-world.add(new T.HemisphereLight(0xfff6ed,0xb1a6ce,1.96))
-const sun=new T.DirectionalLight(0xffdfb0,2.05)
+world.add(new T.HemisphereLight(0xe7eeff,0xffd5cc,1.58))
+const sun=new T.DirectionalLight(0xffdfa4,3.3)
 sun.position.set(400,700,-600);world.add(sun)
-const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,12,9),mat=new T.MeshLambertMaterial()
+const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,12,9),mat=new T.MeshStandardMaterial({map:decorate(T,world,gpu,sun),roughness:.72})
 const parts=[],unit=new T.Object3D()
 function box(x,y,z,w,h,d,k){parts.push([x,y,z,w,h,d,k])}
-function batch(){
+function batch(shadow=true){
  let mesh=new T.InstancedMesh(cube,mat,parts.length)
  parts.forEach(([x,y,z,w,h,d,k],i)=>{
  unit.position.set(x,z,y);unit.scale.set(w,d,h);unit.updateMatrix()
  mesh.setMatrixAt(i,unit.matrix);mesh.setColorAt(i,new T.Color(k))
  })
- world.add(mesh);parts.length=0
+ mesh.castShadow=shadow;mesh.receiveShadow=true;world.add(mesh);parts.length=0
 }
 const dark='#343045',timber='#c48455',sea='#347079',ivory='#ffe9ca'
-for(let y=0;y<840;y+=24)for(let x=y%48?0:60;x<=1260;x+=120)
- box(x,y+12,-2,119.3,23.6,4,['#b87b51','#cb905f','#bd865e','#d99867'][(x/60+y/24)%4])
-box(600,420,-6,1200,840,8,dark)
-box(600,420,223,1200,840,6,'#eedacb')
-for(let x=70;x<1200;x+=155)for(let y=65;y<840;y+=180){
- box(x,y,218,83,25,4,dark);box(x,y,215,80,23,3,'#fffad9')
+box(W/2,H/2,322,W,H,4,'#85716a')
+for(let x=45;x<W;x+=88)box(x,H/2,311,4,H,18,dark)
+for(let x=70;x<W;x+=176)for(let y=65;y<H;y+=210){
+ box(x,y,300,105,31,6,dark);box(x,y,296,100,26,4,'#fffad9')
 }
+batch(false)
 for(let [x,y,w,h] of walls){
  let X=x+w/2,Y=y+h/2,vertical=w<h
- if(w===1200){
- for(let j=0;j<1200;j+=100){
- box(j,Y,110,7,16,220,dark)
+ if(w===W){
+ for(let j=0;j<W;j+=100){
+ box(j,Y,160,5,16,320,dark)
  box(j+50,Y,100,100,8,6,dark)
  box(j+50,Y,15,100,16,30,dark)
  }
  continue
  }
- let accent=vertical?'#538c90':'#bd6853'
- box(X,Y,110,w,h,220,'#f0d3af')
+ let accent=y>=824?'#2c614f':x>1200?'#38536c':vertical?'#285a62':'#9c4738'
+ box(X,Y,160,w,h,320,'#f0d3af')
  box(X,Y,32,w+1,h+1,64,accent)
  box(X,Y,68,w+2,h+2,6,timber)
  box(X,Y,6,w+2,h+2,12,dark)
- box(X,Y,204,w+2,h+2,32,accent)
- for(let i=0;i<2;i++)box(x+(vertical?8:i*w),y+(vertical?i*h:8),110,18,18,220,dark)
+ box(X,Y,274,w+2,h+2,92,accent)
+ for(let i=0;i<2;i++)box(x+(vertical?8:i*w),y+(vertical?i*h:8),160,18,18,320,dark)
  if(Math.max(w,h)>135){
  box(X,Y,126,vertical?21:86,vertical?86:21,69,dark)
  box(X,Y,126,vertical?22:79,vertical?79:22,62,'#e99468')
@@ -49,17 +48,45 @@ for(let [x,y,w,h] of walls){
  box(X,Y,142,vertical?24:22,vertical?22:24,20,'#ffdb80')
  }
 }
-for(let i=-5;i<20;i++)for(let y of [-220,1060]){
+batch()
+for(let i=-5;i<26;i++)for(let y of [-220,H+220]){
  let h=60+(i*i*37)%220
  box(i*99,y,h/2-30,90,88,h,'#736286')
  for(let j=0;j<h-40;j+=25)for(let k=-30;k<40;k+=19)box(i*99+k,y,j,10,90,13,j%3?'#ffd585':'#ac86a0')
 }
+batch(false)
 for(let [x,y,w,h,type] of objects){
  let X=x+w/2,Y=y+h/2
- box(X,Y,1,w+6,h+6,1,'#805443')
- if(type==='plant'){
- box(X,Y,19,32,32,38,'#b9553b');box(X,Y,37,38,38,10,'#faab6a')
- for(let i=0;i<12;i++)box(X+Math.cos(i*2)*15,Y+Math.sin(i*2)*15,53+i*4,15,15,24,['#40804d','#80ab55','#2c6d53'][i%3])
+ if(type==='plant'||type==='planter'){
+ box(X,Y,19,w-5,h-5,38,'#986546');box(X,Y,38,w,h,8,'#e5b27b')
+ box(X,Y,42,w-5,h-5,2,'#4b392c')
+ }else if(type==='cabinet'){
+ box(X,Y,72,w,h,144,'#1e383f')
+ for(let i of [-1,1]){
+ box(X+i*19,Y+h/2,73,36,3,137,'#37716d')
+ for(let j=0;j<5;j++)box(X+i*19,Y+h/2+2,110+j*4,26,2,2,dark)
+ box(X+i*6,Y+h/2+4,65,3,5,20,'#ffc978')
+ box(X+i*19,Y+h/2+2,92,20,2,9,ivory)
+ }
+ box(X,Y,144,w+2,h+3,3,timber)
+ }else if(type==='shelf'){
+ box(X,Y,51,w,h-8,102,'#433336')
+ for(let i=0;i<3;i++){
+ box(X,Y,33*i+2,w,h,4,timber)
+ for(let j=6;j<w-4;j+=8){
+ let z=20+(i*11+j*3)%9
+ box(x+j,Y,33*i+4+z/2,7,h-2,z,['#a8583d','#396c67','#c39954','#47546f','#906553'][(i+j)%5])
+ box(x+j,Y,33*i+11,6,h,2,ivory)
+ }
+ }
+ box(X,Y,101,w,h,3,timber)
+ }else if(type==='bridge'){
+ box(X,Y,140,w,h,10,timber)
+ for(let i of [-1,1])box(X,Y+i*h/2,139,w,3,16,'#ffc76a')
+ }else if(type==='duct'){
+ box(X,Y,183,w,h,274,'#355264')
+ for(let i=0;i<7;i++)box(X,Y,57+i*6,w-8,h+2,3,dark)
+ box(X,Y,48,w,h+3,3,gold)
  }else if(type==='box'){
  for(let a=0;a<2;a++){
  box(x+24+a*49,Y,25,47,55,50,'#d29358')
@@ -87,7 +114,7 @@ batch()
 const materials=new Map(),pointy=new T.ConeGeometry(1,2,6)
 const shadow=new T.MeshBasicMaterial({color:0x221c2b,transparent:true,opacity:.32})
 function blob(group,k,x,y,z,w,h,d){
- if(!materials.has(k))materials.set(k,new T.MeshLambertMaterial({color:k}))
+ if(!materials.has(k))materials.set(k,new T.MeshStandardMaterial({color:k,roughness:k===dark?.23:.86}))
  let m=new T.Mesh(ball,materials.get(k));m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m);return m
 }
 function animal(i){
@@ -102,8 +129,8 @@ function animal(i){
  if(i===0)blob(group,pink,j*10,48,4,2,10,2)
  blob(group,dark,j*7,35,14,2.5,3.5,2)
  blob(group,'white',j*7,36,16,1,1,1)
- blob(group,k,j*11,17,6,5,8,6)
- blob(group,k,j*7,5,2,6,5,8)
+ let arm=blob(group,k,j*11,17,6,5,8,6);arm.userData.swing=j
+ let leg=blob(group,k,j*7,5,2,6,5,8);leg.userData.swing=-j*2
  }
  blob(group,cream,0,29,14,8,5,5);blob(group,dark,0,31,19,3,2,2)
  blob(group,i===0?cream:k,0,16,-17,6,6,i===0?6:14)
@@ -128,8 +155,9 @@ function paint(v){
  let spec=self?.found&&v.phase!=='end'
  let eye=v?interpolate(spec?v.players.find(a=>a.id===v.seeker):self,t):{x:833,y:152,z:0}
  let angle=v?yaw:0,tilt=v?pitch:-.09
+ if(self?.locker>=0&&!spec){angle=Math.PI/2;tilt=-.05}
  let bob=eye.moving?Math.sin(now/63)*1.5:0
- camera.position.set(eye.x,49+(eye.z||0)+bob,eye.y)
+ camera.position.set(eye.x,(eye.crouch?23:49)+(eye.z||0)+bob,eye.y)
  camera.rotation.set(tilt,-angle-Math.PI/2,0,'YXZ')
  camera.updateMatrixWorld()
  let demo=[{x:943,y:150,skin:0},{x:923,y:188,skin:2},{x:944,y:103,skin:3,z:45}]
@@ -138,7 +166,16 @@ function paint(v){
  for(let a of actors){
  let m=pool.find(m=>!m.visible&&m.skin===a.skin)
  if(!m){m=animal(a.skin);m.skin=a.skin;pool.push(m)}
- m.visible=true;m.position.set(a.x,(a.z||0)+(a.moving?Math.abs(Math.sin(now/60))*4:0),a.y)
+ m.visible=true;m.scale.y=a.crouch?.56:1;m.position.set(a.x,(a.z||0)+(a.moving?Math.abs(Math.sin(now/60))*4:0),a.y)
+ let stride=a.moving?Math.sin(now/82):0
+ for(let limb of m.children){
+ let sign=limb.userData.swing
+ if(!sign)continue
+ let leg=Math.abs(sign)===2
+ limb.rotation.x=sign*stride*.25
+ limb.position.z=(leg?2:6)+stride*sign*3
+ limb.position.y=leg?5+Math.max(0,sign*stride)*2:17
+ }
  m.rotation.y=a.moving?Math.atan2(a.dx,a.dy):Math.atan2(eye.x-a.x,eye.y-a.y)
  }
  clouds.forEach(m=>m.visible=false)
@@ -152,11 +189,25 @@ function paint(v){
  }
  }
  gpu.render(world,camera);ctx.drawImage(gpu.domElement,0,0,1200,840)
+ let edge=ctx.createRadialGradient(600,400,260,600,420,760)
+ edge.addColorStop(0,'#27193400');edge.addColorStop(1,'#120f2975')
+ ctx.fillStyle=edge;ctx.fillRect(0,0,1200,840)
  if(!v)return
  if(v.phase==='hide'&&me===v.seeker){
  ctx.fillStyle='#151229ee';ctx.fillRect(0,0,1200,840)
  label(600,395,'等待小动物藏好',cream,36);label(600,465,Math.ceil(v.remaining/1000)+' 秒后出发',gold,30);return
  }
+ if(guideOpen){guide(eye,angle);return}
+ if(self.locker>=0&&v.phase!=='end'){
+ ctx.fillStyle='#10171bf9';ctx.fillRect(0,0,1200,360);ctx.fillRect(0,482,1200,358)
+ for(let i=0;i<4;i++)ctx.fillRect(0,375+i*32,1200,15)
+ label(600,658,'柜中藏身 · F 离开',gold,30);return
+ }
+ let area=eye.y>=824?(eye.x<1200?'空中花园':'阅览室'):eye.x>=1200?'档案库':eye.x>820&&eye.y<300?'休息室':'共享工区'
+ label(142,56,'26F  /  '+area,cream,24)
+ let nearbyLow=objects.some(o=>low(o[4])&&overlap(eye.x,eye.y,52,o))
+ let action=self.search?'已搜查':nearby(eye)>=0?(self.id===v.seeker?'F 搜查柜子':'F 藏进柜子'):eye.crouch?(under(eye)?'低姿穿行':'C 起身'):eye.z>80?'高处 · 走到边缘落下':nearbyLow?'C 蹲下穿行':''
+ if(action)label(600,762,action,gold,28)
  if(haze){ctx.fillStyle='#958856ed';ctx.fillRect(0,0,1200,840);label(600,246,'臭气弥漫！快离开这里',gold)}
  const project=(p,h)=>new T.Vector3(p.x,h,p.y).project(camera)
  for(let a of actors){
@@ -184,8 +235,10 @@ function paint(v){
  if(self.nose)label(600,705,'嗅探中 · 跟随薄荷色气味轨迹',mint)
  label(600,420,'+',cream,28)
  for(let i of [-1,1]){
- ctx.save();ctx.translate(600+390*i,850+bob*6);ctx.rotate(i*.55)
- ctx.fillStyle=coats[eye.skin];ctx.strokeStyle=dark;ctx.lineWidth=5
+ ctx.save();ctx.translate(600+390*i,850+bob*7*i);ctx.rotate(i*.55)
+ let paw=ctx.createRadialGradient(-22,-74,8,0,0,125)
+ paw.addColorStop(0,cream);paw.addColorStop(.48,coats[eye.skin]);paw.addColorStop(1,'#5a3640')
+ ctx.fillStyle=paw;ctx.strokeStyle='#33182755';ctx.lineWidth=3
  ctx.beginPath();ctx.roundRect(-66,-102,132,229,60);ctx.fill();ctx.stroke()
  for(let k of [-1,1]){ctx.beginPath();ctx.moveTo(k*22,-94);ctx.lineTo(k*22,-63);ctx.stroke()}
  ctx.restore()

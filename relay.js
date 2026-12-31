@@ -11,7 +11,7 @@ class Relay extends Events{
  constructor(join,token){
  super()
  this.join=join;this.links=new Map();this.id=join?nonce(8):'host'
- this.topic='officats/v3/'+room+'/'
+ this.topic='officats/v5/'+room+'/'
  this.token=token||'0'+nonce(32)
  this.key=crypto.subtle.importKey('raw',Uint8Array.from(this.token.slice(1).match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['encrypt','decrypt'])
  this.open(+this.token[0])
