@@ -1,74 +1,113 @@
-// Local WebRTC only. Signaling is exchanged as two URL fragments.
+// Public discovery and connection setup only. No nicknames or game messages here.
+const brokers=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt']
+const prefix='officats/lobby8/'
+const roomId=()=>crypto.randomUUID().replaceAll('-','')
+function roomName(id){
+ return ['橘子','松果','薄荷','栗子','芝麻','椰子'][parseInt(id.slice(0,2),16)%6]+' '+(1000+parseInt(id.slice(2,8),16)%9000)
+}
 class Events{
  constructor(){this.events={}}
  on(k,f){this.events[k]=f}
  emit(k,v){this.events[k]?.(v)}
 }
-function readLink(url){
- const match=url.split('#').pop().match(/^(join|ok)\.([0-9a-f]{24})\.([a-zA-Z0-9_-]{10,16000})$/)
- if(!match)return null
- try{
- const sdp=atob(match[3].replaceAll('-','+').replaceAll('_','/'))
- if(!sdp.startsWith('v=0')||!sdp.includes('m=application')||/m=(audio|video)/.test(sdp))return null
- return {id:match[2],type:match[1]==='join'?'offer':'answer',sdp}
- }catch{return null}
-}
-async function makeLink(pc,id,description){
- await pc.setLocalDescription(description)
- if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
- pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()}
- setTimeout(resolve,3200)
- })
- let {type,sdp}=pc.localDescription
- if(!sdp.includes('a=candidate:'))throw Error('no local candidates')
- let data=btoa(sdp).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
- return location.href.split('#')[0]+'#'+(type==='offer'?'join':'ok')+'.'+id+'.'+data
-}
-async function copyLink(url,msg){
- try{await navigator.clipboard.writeText(url);note.textContent=msg}
- catch{
- note.textContent='请复制下面的完整链接'
- let input=document.createElement('input');input.readOnly=true;input.value=url
- note.append(input);input.onclick=()=>input.select();input.select()
- }
-}
 class Room extends Events{
- constructor(offer){
- super();this.offer=offer;this.peers=new Map()
- this.bus=new BroadcastChannel('office-join-v7')
- this.bus.onmessage=e=>this.accept(e.data)
- queueMicrotask(()=>this.emit('open'))
+ constructor(join){
+ super()
+ this.join=join;this.id=roomId();this.peers=new Map();this.clients=[];this.rooms=new Map()
+ this.open(0)
+ if(join)this.open(1)
  }
- async invite(){
- let id=crypto.randomUUID().replaceAll('-','').slice(0,24)
- let pc=this.session(id)
- this.bind(pc,pc.createDataChannel('chase'),new Events())
- try{
- const url=await makeLink(pc,id,await pc.createOffer())
- if(!this.destroyed)await copyLink(url,'已复制，发给一位同事。收到确认链接后在这个浏览器打开。')
- }catch{pc.close();this.peers.delete(id);note.textContent='未获取到本机连接地址，请检查浏览器是否允许 WebRTC。'}
+ open(n){
+ const c=this.clients[n]=new Paho.Client(brokers[n],'cat'+this.id.slice(0,17))
+ const fail=()=>{
+ if(this.destroyed||this.target||this.clients[n]!==c)return
+ this.clients[n]=null
+ if(!this.join&&!n){this.open(1);return}
+ if(!this.clients.some(Boolean)){
+ if(this.peers.size)note.textContent='大厅暂时离线，已连接的玩家仍可继续。'
+ else this.emit('error','暂时无法访问房间大厅，请稍后重试。')
  }
- async accept(url){
- if(typeof url!=='string')return
- let reply=readLink(url)
- let pc=this.peers.get(reply?.id)
- if(!pc||reply.type!=='answer'||pc.signalingState!=='have-local-offer')return
- try{
- await pc.setRemoteDescription(reply)
- this.bus.postMessage({ok:reply.id})
- note.textContent='正在连接同事…'
- }catch{note.textContent='确认链接无效，请重新邀请。'}
+ }
+ c.onConnectionLost=fail
+ c.onMessageArrived=m=>{
+ if(this.destroyed||m.retained||m.payloadBytes.length>16000)return
+ try{this.receive(c,m.destinationName,JSON.parse(m.payloadString)).catch(()=>{})}catch{}
+ }
+ c.connect({timeout:5,useSSL:true,mqttVersion:4,onFailure:fail,onSuccess:()=>{
+ if(this.destroyed||this.clients[n]!==c){c.disconnect();return}
+ const ready=()=>{
+ if(this.destroyed||this.target)return
+ if(!this.join){this.emit('open');return}
+ if(!this.timer){
+ this.emit('list',[])
+ this.timer=setInterval(()=>this.discover(),2500)
+ }
+ this.discover()
+ }
+ c.subscribe(prefix+this.id,{timeout:5,onFailure:fail,onSuccess:()=>{
+ if(this.join)ready()
+ else c.subscribe(prefix+'find',{timeout:5,onFailure:fail,onSuccess:ready})
+ }})
+ }})
+ }
+ send(c,to,data){
+ if(!this.destroyed&&c?.isConnected())c.send(prefix+to,JSON.stringify({...data,from:this.id}),0,false)
+ }
+ discover(){
+ if(this.target||this.destroyed)return
+ for(let c of this.clients)this.send(c,'find',{kind:'find'})
+ for(let [id,r] of this.rooms)if(Date.now()-r.seen>6500)this.rooms.delete(id)
+ this.emit('list',[...this.rooms.values()])
+ }
+ select(id){
+ const room=this.rooms.get(id)
+ if(this.target||!room)return
+ clearInterval(this.timer);this.target=id;this.active=room.client
+ this.emit('open')
  }
  connect(){
- const l=new Events(),pc=this.session(this.offer.id)
- pc.ondatachannel=e=>this.bind(pc,e.channel,l)
- pc.setRemoteDescription(this.offer).then(()=>pc.createAnswer()).then(desc=>makeLink(pc,this.offer.id,desc)).then(url=>{
- if(this.destroyed)return
- panel.innerHTML='<h2>最后一步</h2><p>把确认链接发回房主，请房主在建房的浏览器里打开。保留本页，连接后自动进房。</p><button class="gold" id="reply">复制确认链接</button><button id="cancel">取消</button>'
- $('cancel').onclick=()=>home()
- $('reply').onclick=()=>copyLink(url,'已复制，请发给房主。')
- }).catch(()=>this.emit('error'))
- return l
+ this.guest=new Events()
+ this.send(this.active,this.target,{kind:'join'})
+ return this.guest
+ }
+ async receive(c,address,m){
+ if(!m||!/^[0-9a-f]{32}$/.test(m.from)||m.from===this.id)return
+ let id=m.from
+ if(!this.join&&m.kind==='find'&&address===prefix+'find'){
+ if(state&&!active()&&state.players.length<6)this.send(c,id,{kind:'room',count:state.players.length})
+ return
+ }
+ if(address!==prefix+this.id)return
+ if(this.join&&!this.target&&m.kind==='room'&&Number.isInteger(m.count)&&m.count>0&&m.count<6){
+ this.rooms.set(id,{id,name:roomName(id),client:c,count:m.count,seen:Date.now()})
+ this.emit('list',[...this.rooms.values()]);return
+ }
+ if(!this.join&&m.kind==='join'&&!this.peers.has(id)){
+ if(!state||active()||this.peers.size>=5){this.send(c,id,{kind:'busy'});return}
+ const pc=this.session(id)
+ this.bind(pc,pc.createDataChannel('game'),new Events())
+ await this.describe(pc,c,id,await pc.createOffer())
+ return
+ }
+ if(this.join&&this.target===id&&m.kind==='busy'){this.emit('error','房间已满或已经开局。');return}
+ if(typeof m.sdp!=='string'||!m.sdp.includes('m=application')||/m=(audio|video)/.test(m.sdp))return
+ if(this.join&&this.target===id&&m.type==='offer'&&!this.peers.size){
+ let pc=this.session(id)
+ pc.ondatachannel=e=>this.bind(pc,e.channel,this.guest)
+ await pc.setRemoteDescription(m)
+ await this.describe(pc,c,id,await pc.createAnswer())
+ }else if(!this.join&&m.type==='answer'){
+ let pc=this.peers.get(id)
+ if(pc?.signalingState==='have-local-offer')await pc.setRemoteDescription(m)
+ }
+ }
+ async describe(pc,c,id,desc){
+ await pc.setLocalDescription(desc)
+ if(pc.iceGatheringState!=='complete')await new Promise(done=>{
+ pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')done()}
+ setTimeout(done,2800)
+ })
+ if(pc.localDescription&&!this.destroyed)this.send(c,id,pc.localDescription.toJSON())
  }
  session(id){
  const pc=new RTCPeerConnection({iceServers:[]})
@@ -78,13 +117,13 @@ class Room extends Events{
  if(pc.connectionState==='connected')note.textContent=''
  if(pc.connectionState==='failed'){
  this.peers.delete(id);pc.close()
- if(this.offer)this.emit('error')
+ if(this.join)this.emit('error')
  else note.textContent='未能直连，请确认两台电脑在同一可互访的网络。'
  }
  }
  let timer=setTimeout(()=>{
  if(pc.connectionState!=='connected'){this.peers.delete(id);pc.close()}
- },180000)
+ },16000)
  pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='connected'||pc.iceConnectionState==='completed')clearTimeout(timer)}
  return pc
  }
@@ -94,7 +133,8 @@ class Room extends Events{
  l.close=()=>{ch.close();pc.close()}
  ch.onopen=()=>{
  l.open=true
- if(!this.offer)this.emit('connection',l)
+ if(!this.join)this.emit('connection',l)
+ else for(let c of this.clients)if(c?.isConnected())c.disconnect()
  l.emit('open')
  }
  ch.onmessage=e=>{let packet;try{packet=JSON.parse(e.data)}catch{return}l.emit('data',packet)}
@@ -102,7 +142,7 @@ class Room extends Events{
  ch.onerror=()=>l.emit('error')
  }
  destroy(){
- this.destroyed=true;this.bus.close()
+ this.destroyed=true;clearInterval(this.timer);for(let c of this.clients)if(c?.isConnected())c.disconnect()
  for(let pc of this.peers.values())pc.close()
  this.peers.clear()
  }

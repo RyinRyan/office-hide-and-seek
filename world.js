@@ -148,7 +148,19 @@ function interpolate(a,t){
 }
 let lastStep=0
 function paint(v){
- ctx.clearRect(0,0,1200,840)
+ const scale=Math.min(devicePixelRatio,1920/innerWidth,1200/innerHeight)
+ let w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale)
+ if(board.width!==w||board.height!==h){
+ board.width=w;board.height=h;gpu?.setSize(w,h)
+ }
+ let zoom=Math.min(w/1200,h/840),wide=w/zoom,tall=h/zoom,left=600-wide/2,top=420-tall/2
+ ctx.setTransform(zoom,0,0,zoom,-left*zoom,-top*zoom)
+ ctx.clearRect(left,top,wide,tall)
+ camera.aspect=w/h
+ camera.fov=v?76:71
+ if(!v&&innerWidth>760)camera.setViewOffset(w,h,Math.min(w*.18,200*scale),0,w,h)
+ else camera.clearViewOffset()
+ camera.updateProjectionMatrix()
  if(!gpu){label(600,420,'请在开启硬件加速的 Chrome 或 Edge 中打开游戏',gold);return}
  let now=performance.now(),t=v?Math.min(1,(now-v.received)/48):1
  let self=v?.players.find(a=>a.id===me)
@@ -188,31 +200,31 @@ function paint(v){
  m.visible=true;j++
  }
  }
- gpu.render(world,camera);ctx.drawImage(gpu.domElement,0,0,1200,840)
- let edge=ctx.createRadialGradient(600,400,260,600,420,760)
+ gpu.render(world,camera);ctx.drawImage(gpu.domElement,left,top,wide,tall)
+ let edge=ctx.createRadialGradient(600,400,260,600,420,Math.hypot(wide,tall)*.51)
  edge.addColorStop(0,'#27193400');edge.addColorStop(1,'#120f2975')
- ctx.fillStyle=edge;ctx.fillRect(0,0,1200,840)
+ ctx.fillStyle=edge;ctx.fillRect(left,top,wide,tall)
  if(!v)return
  if(v.phase==='hide'&&me===v.seeker){
- ctx.fillStyle='#151229ee';ctx.fillRect(0,0,1200,840)
+ ctx.fillStyle='#151229ee';ctx.fillRect(left,top,wide,tall)
  label(600,395,'等待小动物藏好',cream,36);label(600,465,Math.ceil(v.remaining/1000)+' 秒后出发',gold,30);return
  }
  if(guideOpen){guide(eye,angle);return}
  if(self.locker>=0&&v.phase!=='end'){
- ctx.fillStyle='#10171bf9';ctx.fillRect(0,0,1200,360);ctx.fillRect(0,482,1200,358)
- for(let i=0;i<4;i++)ctx.fillRect(0,375+i*32,1200,15)
+ ctx.fillStyle='#10171bf9';ctx.fillRect(left,top,wide,360-top);ctx.fillRect(left,482,wide,358-top)
+ for(let i=0;i<4;i++)ctx.fillRect(left,375+i*32,wide,15)
  label(600,658,'柜中藏身 · F 离开',gold,30);return
  }
  let area=eye.y>=824?(eye.x<1200?'空中花园':'阅览室'):eye.x>=1200?'档案库':eye.x>820&&eye.y<300?'休息室':'共享工区'
- label(142,56,'26F  /  '+area,cream,24)
+ label(left+128,top+49,'26F  /  '+area,cream,24)
  let nearbyLow=objects.some(o=>low(o[4])&&overlap(eye.x,eye.y,52,o))
  let action=self.search?'已搜查':nearby(eye)>=0?(self.id===v.seeker?'F 搜查柜子':'F 藏进柜子'):eye.crouch?(under(eye)?'低姿穿行':'C 起身'):eye.z>80?'高处 · 走到边缘落下':nearbyLow?'C 蹲下穿行':''
- if(action)label(600,762,action,gold,28)
- if(haze){ctx.fillStyle='#958856ed';ctx.fillRect(0,0,1200,840);label(600,246,'臭气弥漫！快离开这里',gold)}
+ if(action)label(600,672,action,gold,28)
+ if(haze){ctx.fillStyle='#958856ed';ctx.fillRect(left,top,wide,tall);label(600,246,'臭气弥漫！快离开这里',gold)}
  const project=(p,h)=>new T.Vector3(p.x,h,p.y).project(camera)
  for(let a of actors){
  let p=project(a,66+(a.z||0))
- if(p.z<1&&p.z>0&&(!haze||self.scan))label(600+p.x*600,420-p.y*420,a.name,a.id===v.seeker?pink:mint)
+ if(p.z<1&&p.z>0&&(!haze||self.scan))label(600+p.x*wide/2,420-p.y*tall/2,a.name,a.id===v.seeker?pink:mint)
  }
  function direction(angle,txt,y,col){
  let delta=angle-(v?yaw:0),dir=Math.atan2(Math.sin(delta),Math.cos(delta))
@@ -220,7 +232,7 @@ function paint(v){
  }
  for(let p of v.trail){
  let a=project(p,9)
- if(a.z<1&&a.z>0){ctx.fillStyle=mint;ctx.beginPath();ctx.arc(600+a.x*600,420-a.y*420,4+p.ttl,0,7);ctx.fill()}
+ if(a.z<1&&a.z>0){ctx.fillStyle=mint;ctx.beginPath();ctx.arc(600+a.x*wide/2,420-a.y*tall/2,4+p.ttl,0,7);ctx.fill()}
  }
  if(v.hearing){
  direction(v.hearing.angle,v.hearing.near?'脚步 · 很近':'脚步声',128,gold)
@@ -232,10 +244,10 @@ function paint(v){
  let p=v.trail[v.trail.length-1]
  direction(Math.atan2(p.y-eye.y,p.x-eye.x),'新鲜气味',224,mint)
  }
- if(self.nose)label(600,705,'嗅探中 · 跟随薄荷色气味轨迹',mint)
+ if(self.nose)label(600,625,'嗅探中 · 跟随薄荷色气味轨迹',mint)
  label(600,420,'+',cream,28)
  for(let i of [-1,1]){
- ctx.save();ctx.translate(600+390*i,850+bob*7*i);ctx.rotate(i*.55)
+ ctx.save();ctx.translate(600+wide*.37*i,430+tall/2+bob*7*i);ctx.rotate(i*.55)
  let paw=ctx.createRadialGradient(-22,-74,8,0,0,125)
  paw.addColorStop(0,cream);paw.addColorStop(.48,coats[eye.skin]);paw.addColorStop(1,'#5a3640')
  ctx.fillStyle=paw;ctx.strokeStyle='#33182755';ctx.lineWidth=3

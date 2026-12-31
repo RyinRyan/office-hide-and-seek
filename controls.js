@@ -52,19 +52,14 @@ function render(v){
  let sig=JSON.stringify([phase,v.round,players.map(a=>[a.id,a.found])])
  if(signature===sig)return
  signature=sig
- $('stage').textContent=lobby?'余晖大厦 · 26F':'第 '+v.round+' 局 · '+title
+ document.body.classList.toggle('playing',live())
+ $('stage').textContent=lobby?'余晖大厦 · 26F':'第 '+v.round+' 局 · '+(live()?(self.found?'观战':mine?'追捕':'躲藏')+' · '+caught+'/'+(players.length-1):title)
  $('timer').textContent=lobby?'● 等待开局':end?'抓到 '+caught+' / '+(players.length-1):''
- tip.textContent=lobby?'每个邀请链接供一人使用，收到确认链接后打开即可。':end?(solo?'再来挑战一次吧。':'下一局换人追捕。'):hide&&mine?'等待躲藏方先跑，倒计时结束就出发！':self.found?'被抓啦，正在观战。':'M 导览 · WASD 移动 · 鼠标转身 · '+(mine?'贴近自动抓捕':'绕开视线，撑到下班')
+ tip.textContent=lobby?'同事点击「加入房间」，选择相同的房间名即可。':end?(solo?'再来挑战一次吧。':'下一局换人追捕。'):hide&&mine?'等待躲藏方先跑，倒计时结束就出发！':self.found?'被抓啦，正在观战。':'M 导览 · WASD 移动 · 鼠标转身 · '+(mine?'贴近自动抓捕':'绕开视线，撑到下班')
  panel.innerHTML='<h2>'+(lobby||end?title:self.found?'自由观战':mine?'你是追捕者':'你是躲藏者')+'</h2>'
  function add(tag,t,cls=''){let el=document.createElement(tag);el.textContent=t;el.className=cls;panel.append(el);return el}
  if(!solo){
- add('p',players.length+' / 6 人')
- if(!me&&(lobby||end)&&players.length<6){
- add('button','复制邀请链接','mint').onclick=()=>peer.invite()
- let input=add('input','')
- input.placeholder='在这里粘贴同事的确认链接'
- input.oninput=()=>{if(readLink(input.value.trim())?.type==='answer')peer.accept(input.value.trim())}
- }
+ add('b',roomName(peer.target||peer.id)+'　·　'+players.length+' / 6 人','center')
  }
  $('actions').replaceChildren()
  if(live()&&!self.found){

@@ -16,9 +16,9 @@ $('sound').onclick=()=>{$('sound').textContent=(enabled=!enabled)?'♪ 音效开
 function avatar(el,i){let c=el.getContext('2d');c.clearRect(0,0,32,28);cat(c,0,0,i)}
 avatar($('logo'),3)
 const portrait='<canvas width="32" height="28"></canvas>'
-let invite=readLink(location.href)
+
 function home(msg=''){
- document.exitPointerLock?.();clearTimeout(timeout);let old=peer;peer=null;old?.destroy();links.clear()
+ document.body.classList.remove("playing");document.exitPointerLock?.();clearTimeout(timeout);let old=peer;peer=null;old?.destroy();links.clear()
  state=view=hostLink=null;me=0;solo=false
  $('stage').textContent='余晖大厦 · 26F';$('timer').textContent='● 下班前 5 分钟'
  tip.textContent='WASD 移动 · M 导览 · C 蹲下 · F 搜柜 / 藏身 · 点击锁定鼠标，Esc 释放'
@@ -28,17 +28,11 @@ function home(msg=''){
  $('prev').onclick=()=>change(-1);$('next').onclick=()=>change(1)
  function save(){nick=$('nick').value.trim()||$('nick').placeholder;beep()}
  $('create').onclick=()=>{save();connect()}
- $('join').onclick=()=>{save();joinForm()}
+ $('join').onclick=()=>{save();connect(true)}
  $('practice').onclick=()=>{save();solo=true;evade=false;init();start()}
  $("escape").onclick=()=>{save();solo=true;evade=true;init();start()}
  note.textContent=msg
  resetInput();paint(null)
-}
-function joinForm(){
- panel.innerHTML='<h2>加入房间</h2><input id="code" placeholder="粘贴房主的邀请链接"><button id="go" class="gold">进房间</button><button id="back">返回</button>'
- $('code').focus();$('back').onclick=()=>home()
- $('go').onclick=()=>{let link=readLink($('code').value.trim());if(link?.type==='offer')connect(link);else note.textContent='请粘贴完整邀请链接'}
- $('code').onkeydown=e=>{if(e.key==='Enter')$('go').click()}
 }
 function player(name,skin,id){return {name,skin,id,score:0,found:false}}
 function init(){
@@ -47,18 +41,35 @@ function init(){
  else sync()
 }
 function connect(code){
- if(!code&&invite){history.replaceState(null,'',location.pathname+location.search);invite=null}
+
 
  panel.innerHTML='<h2>正在连接…</h2><button id="cancel">取消</button>'
  $('cancel').onclick=()=>home();note.textContent=''
  if(!window.RTCPeerConnection)return home('当前浏览器不支持直接联机，请用 Chrome 或 Edge。')
  const p=peer=new Room(code)
  const fail=msg=>{if(peer===p)home(msg)}
- timeout=setTimeout(()=>fail('邀请已过期，请让房主重新邀请。'),180000)
- p.on('error',()=>fail('未能建立直连，请确认两台电脑在同一可互访的网络。'))
+ p.on('error',msg=>fail(msg||'未能建立直连，请确认两台电脑在同一可互访的网络。'))
+ let previous=''
+ p.on('list',rooms=>{
+ if(peer!==p||p.target)return
+ const sig=JSON.stringify(rooms.map(r=>[r.id,r.count]))
+ if(previous===sig)return
+ previous=sig
+ panel.innerHTML='<h2>选择房间</h2>'
+ if(!rooms.length)panel.insertAdjacentHTML('beforeend','<p>正在寻找房间… 等同事建房后会自动显示。</p>')
+ for(let r of rooms){
+ let b=document.createElement('button')
+ b.className='mint';b.textContent=r.name+'　'+r.count+'/6 人'
+ b.onclick=()=>p.select(r.id);panel.append(b)
+ }
+ let cancel=document.createElement('button');cancel.textContent='返回';cancel.onclick=()=>home();panel.append(cancel)
+ })
  p.on('open',()=>{
  if(peer!==p)return
  if(!code){clearTimeout(timeout);init();return}
+ panel.innerHTML='<h2>正在进入 '+roomName(p.target)+'…</h2><button id="cancel">取消</button>'
+ $('cancel').onclick=()=>home()
+ timeout=setTimeout(()=>fail('未能连上房主，房间可能已关闭或网络限制了电脑互访。'),16000)
  const l=hostLink=p.connect()
  l.on('open',()=>l.send({nick,skin}))
  l.on('data',v=>{
