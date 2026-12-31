@@ -58,7 +58,7 @@ function render(v){
  panel.innerHTML='<h2>'+(lobby||end?title:self.found?'自由观战':mine?'你是追捕者':'你是躲藏者')+'</h2>'
  function add(tag,t,cls=''){let el=document.createElement(tag);el.textContent=t;el.className=cls;panel.append(el);return el}
  if(!solo){
- add('p',(peer.token?'备用联机 · 仅链接邀请':'房间号 '+room)+'　·　'+players.length+'/6 人')
+ add('p',(peer.token?'加密联机 · 仅链接邀请':'房间号 '+room)+'　·　'+players.length+'/6 人')
  if(lobby||end)add('button','复制邀请链接','mint').onclick=async()=>{
  let url=location.href.split('#')[0]+'#'+room+(peer.token?'-'+peer.token:'')
  try{await navigator.clipboard.writeText(url);note.textContent='邀请链接已复制'}catch{note.textContent=url}

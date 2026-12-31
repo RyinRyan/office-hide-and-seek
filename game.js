@@ -22,13 +22,13 @@ function home(msg=''){
  state=view=hostLink=null;me=0;solo=false;room=''
  $('stage').textContent='余晖大厦';$('timer').textContent='● 下班前 5 分钟'
  tip.textContent='WASD 移动 · 鼠标拖动或 ← → 转身 · 点击画面锁定鼠标，Esc 释放'
- panel.innerHTML='<h2>选择你的角色</h2><div class="choose"><button id="prev" aria-label="上一只">‹</button>'+portrait+'<button id="next" aria-label="下一只">›</button></div><div class="center" id="spec"></div><label>摸鱼代号<input id="nick" maxlength="10"></label><button class="gold" id="create">创建房间</button><button id="join">加入房间</button><button id="backup">备用联机 · 加密转发建房</button><div class="duo"><button class="mint" id="practice">练习追捕</button><button id="escape">练习逃跑</button></div><small class="center">2–6 人联机 · 实时追逃 · 68 秒</small>'
+ panel.innerHTML='<h2>选择你的角色</h2><div class="choose"><button id="prev" aria-label="上一只">‹</button>'+portrait+'<button id="next" aria-label="下一只">›</button></div><div class="center" id="spec"></div><label>摸鱼代号<input id="nick" maxlength="10"></label><button class="gold" id="create">创建房间</button><button id="join">加入房间</button><button id="backup">直连建房 · 六位房间号</button><div class="duo"><button class="mint" id="practice">练习追捕</button><button id="escape">练习逃跑</button></div><small class="center">2–6 人联机 · 实时追逃 · 68 秒</small>'
  function change(v){skin=(skin+v+6)%6;$("spec").textContent=names[skin]+' · '+skills[skin][0]+'　'+skills[skin][2];avatar(panel.querySelector('canvas'),skin);$('nick').placeholder=names[skin]+'部长'}
  change(0);$('nick').value=nick
  $('prev').onclick=()=>change(-1);$('next').onclick=()=>change(1)
  function save(){nick=$('nick').value.trim()||$('nick').placeholder;beep()}
- $('create').onclick=()=>{save();connect()}
- $('backup').onclick=()=>{save();connect(null,true)}
+ $('create').onclick=()=>{save();connect(null,true)}
+ $('backup').onclick=()=>{save();connect()}
  $('join').onclick=()=>{save();joinForm()}
  $('practice').onclick=()=>{save();solo=true;evade=false;init();start()}
  $("escape").onclick=()=>{save();solo=true;evade=true;init();start()}
@@ -36,9 +36,9 @@ function home(msg=''){
  resetInput();paint(null)
 }
 function joinForm(){
- panel.innerHTML='<h2>加入房间</h2><input id="code" placeholder="6 位房间号" maxlength="6" inputmode="numeric"><button id="go" class="gold">进房间</button><button id="back">返回</button>'
+ panel.innerHTML='<h2>加入房间</h2><input id="code" placeholder="粘贴邀请链接或直连房间号" maxlength="512"><button id="go" class="gold">进房间</button><button id="back">返回</button>'
  $('code').value=invite||'';$('code').focus();$('back').onclick=()=>home()
- $('go').onclick=()=>{let v=$('code').value.trim();if(/^\d{6}$/.test(v))connect(v);else note.textContent='请输入 6 位数字'}
+ $('go').onclick=()=>{let v=$('code').value.trim();let match=v.split('#').pop().match(/^(\d{6})(?:-([01][0-9a-f]{64}))?$/);if(!match){note.textContent='请粘贴完整邀请链接或直连房间号';return} ;[,invite,token]=match;connect(invite)}
  $('code').onkeydown=e=>{if(e.key==='Enter')$('go').click()}
 }
 function player(name,skin,id){return {name,skin,id,score:0,found:false}}
@@ -50,7 +50,7 @@ function init(){
 function connect(code,backup=false){
  const relayKey=code&&invite===code?token:null
  backup=backup||!!relayKey
- if(invite){history.replaceState(null,'',location.pathname+location.search);invite=null}
+ if(!code&&invite){history.replaceState(null,'',location.pathname+location.search);invite=token=null}
  room=code||String(100000+rnd(900000))
  panel.innerHTML='<h2>正在连接…</h2><p>请保持页面打开</p><button id="cancel">取消</button>'
  $('cancel').onclick=()=>home();note.textContent=''
@@ -58,13 +58,20 @@ function connect(code,backup=false){
  if(!backup&&!window.Peer)return home('联机组件加载失败，请刷新')
  let p
  try{p=peer=backup?new Relay(!!code,relayKey):new Peer(code?undefined:id)}
- catch{return home('浏览器不支持当前联机方式，请尝试备用联机或使用 Chrome。')}
- const fail=msg=>{if(peer===p)home(msg)}
- timeout=setTimeout(()=>fail('连接超时。请房主用备用联机新建房间，分享完整链接。'),18000)
+ catch{return home('浏览器不支持当前联机方式，请使用 Chrome 或 Edge。')}
+ const fail=msg=>{
+ if(peer!==p)return
+ if(!code&&!state&&backup){
+ clearTimeout(timeout);peer=null;p.destroy();connect()
+ note.textContent='两条加密线路不可用，正在尝试直连…';return
+ }
+ home(msg)
+ }
+ timeout=setTimeout(()=>fail('连接超时，请确认邀请链接仍有效，或切换建房方式。'),18000)
  p.on('error',e=>{
  if(p!==peer)return
  if(state&&e.type==='webrtc')return
- fail(({ 'peer-unavailable':'没找到房间，请核对房间号','unavailable-id':'房间号冲突，请重新创建' ,'relay':'备用转发连接中断，请重新建房','browser-incompatible':'浏览器不支持直连，请用备用联机','network':'信令服务无法访问，请用备用联机','socket-error':'信令连接失败，请用备用联机','webrtc':'浏览器直连失败，请用备用联机'})[e.type]||('联机错误 '+e.type+'，请房主尝试备用联机'))
+ fail(({ 'peer-unavailable':'没找到房间，请核对房间号','unavailable-id':'房间号冲突，请重新创建' ,'relay':'加密线路中断，请打开完整链接重新加入','browser-incompatible':'浏览器不支持直连，请使用「创建房间」','network':'信令服务无法访问，请使用「创建房间」','socket-error':'信令连接失败，请使用「创建房间」','webrtc':'浏览器直连失败，请使用「创建房间」'})[e.type]||('联机错误 '+e.type+'，请重新创建房间'))
  })
  p.on('disconnected',()=>{if(peer===p&&!p.destroyed)p.reconnect?.()})
  p.on('open',()=>{
