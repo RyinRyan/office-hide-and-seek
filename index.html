@@ -6,7 +6,7 @@
 <main>
 <section>
 <div class="status"><b id="stage">余晖大厦</b><span id="timer">● 下班前 5 分钟</span></div>
-<div class="building"><canvas width="480" height="336" id="scene"></canvas><div id="grid"></div></div>
+<div class="building"><canvas width="1200" height="840" id="scene"></canvas><div id="actions"></div></div>
 <div class="hint"><span>▶</span><div id="tip">点点办公室里的家具，看看谁在摸鱼？</div></div>
 </section>
 <aside>
@@ -14,6 +14,5 @@
 </aside>
 </main>
 <footer><span>2026.12.31　/　跨年特别版</span><span>今天的 KPI 是准时下班</span></footer>
-<dialog><h2>怎么玩？</h2><p>邀请 2–6 人，房主先找，每局轮换。房主请保持页面在前台，离开就会解散房间。</p><p>🐾 躲藏方有 15 秒选一件家具，可以挤在一起。点击后立即锁定，超时随机藏好。</p><p>🔎 寻找方有 35 秒，能翻 5 件家具。每次扑空会提示离最近的猫还有几格（横竖相加）。全部找出才算赢！</p><p>每找出一只猫得 1 分，每只没被抓住的猫得 2 分。单人练习时你一直负责找。</p><form method="dialog"><button class="gold">知道啦</button></form></dialog>
-<script src="package/dist/peerjs.min.js"></script><script src="art.js"></script><script src="game.js"></script></html>
-
+<dialog><h2>办公室追逃</h2><p>用 WASD、方向键或按住地图移动。躲藏方先跑 8 秒，然后全员自由移动 60 秒。追捕者贴近就能抓人，墙和家具会挡住视线与去路。</p><p>追捕方按 Q 扫描附近目标，E 标记最近的脚步位置，空格加速。躲藏方按 Q 发动角色技能，E 放烟幕切断视线。技能也可以点按。</p><p>追捕者每抓一人得 1 分，全抓才赢。幸存者各得 2 分。联机时房主先追，每局轮换，请保持房主页面在前台。</p><form method="dialog"><button class="gold">知道啦</button></form></dialog>
+<script src="package/dist/peerjs.min.js"></script><script src="art.js"></script><script src="office.js"></script><script src="game.js"></script><script src="chase.js"></script><script src="controls.js"></script><script src="invite.js"></script></html>

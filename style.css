@@ -12,9 +12,6 @@ button,input{font:inherit;font-weight:bold;color:inherit;border-radius:8px;borde
 button:hover:enabled{filter:brightness(1.18);transform:translateY(-1px)}button:active:enabled{transform:translateY(2px)}
 button:disabled{cursor:default;opacity:.6}
 nav button{font-size:14px;padding:6px 11px}
-#grid button{position:relative;background:transparent;border:0;box-shadow:none;padding:0;opacity:1}
-#grid button:hover:enabled,#grid button:focus-visible{box-shadow:inset 0 0 0 3px #ffe285;background:#ffdd7622}
-#grid button:hover:enabled:after,#grid button:focus-visible:after{content:attr(aria-label);position:absolute;bottom:8%;left:50%;transform:translateX(-50%);background:#19152de8;border-radius:4px;padding:1px 8px;font-size:13px;white-space:nowrap}
 aside{padding:22px}h2{margin:0 0 16px;font-size:21px}p,label,small,footer,#note{color:#c1b8db;font-size:14px}
 #panel{display:grid;gap:13px}#panel h2,#panel p{margin:0}
 input{cursor:text;background:#17162c;width:100%;box-shadow:none;border-color:#494365;margin-top:6px}
@@ -29,3 +26,11 @@ dialog{color:inherit;width:min(425px,94%);padding:25px}dialog::backdrop{backgrou
 .row{justify-content:start}.row canvas{width:38px}.row small{margin-left:auto}.row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:850px){main{grid-template-columns:1fr;gap:14px}aside{padding:15px}.choose canvas{width:64px}nav{gap:4px}nav button{font-size:12px;padding:5px}#logo{width:34px}strong{gap:4px;letter-spacing:0}footer{font-size:11px}.status,.hint{padding:8px;font-size:13px}#timer{font-size:12px}}
 
+#scene{image-rendering:auto;touch-action:none;cursor:crosshair}
+.duo,#actions{display:flex;gap:8px;justify-content:center}
+.duo button{flex:1}
+#actions:not(:empty){padding:8px;background:#1b1a30}
+#actions button{flex:1;background:#494067;color:#ffe09c;padding:8px 2px;font-size:15px}
+#actions button:disabled{opacity:.63}
+#spec{font-size:14px}
+@media(min-width:851px){.choose canvas{width:85px}#panel{gap:10px}}
