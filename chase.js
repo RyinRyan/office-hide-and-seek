@@ -1,18 +1,18 @@
 const skills=[
- ['疾跑',9,'提速 2.5 秒，直线甩开追兵'],
- ['隐身',13,'隐去身形 3 秒，仍可被扫描'],
- ['分身',11,'沿前进方向放出诱饵，持续 4 秒'],
- ['护盾',14,'免疫抓捕 2 秒'],
- ['闪步',8,'向前闪移 115 像素，无法穿墙'],
- ['冰霜',12,'让附近 200 像素内的追兵减速 3 秒']
+ ['飞奔',8,'常驻快 10%，爆发 2.5 秒'],
+ ['臭气弹',10,'浓烟遮挡视野 5 秒'],
+ ['嗅探',9,'闻踪 5 秒，常驻听脚步'],
+ ['攀跳',2,'跳上桌子、沙发和箱子'],
+ ['分身',11,'释放奔跑的诱饵 4 秒'],
+ ['蜷缩',13,'护甲免抓 2 秒']
 ]
-const hunter=[['扫描',10,'3 秒内透视 355 像素范围'],['定位',12,'标记最近目标的当前位置 4 秒'],['加速',8,'冲刺 2 秒']]
-const smokeSkill=['烟幕',14,'遮挡视线 4 秒，可被扫描']
+const hunter=[['定位',12,'标记最近目标 4 秒'],['冲刺',8,'加速奔跑 2 秒'],['扫描',10,'透视附近目标 3 秒']]
+const dodge=['闪避',9,'沿移动方向短冲刺']
 const active=()=>state&&['hide','seek'].includes(state.phase)
 const live=()=>view&&['hide','seek'].includes(view.phase)
 const hiders=()=>state.players.filter(a=>a.id!==state.seeker&&!a.found)
 const pursuer=()=>state.players.find(a=>a.id===state.seeker)
-const abilities=(a,id)=>a.id===id?hunter:[skills[a.skin],smokeSkill]
+const abilities=(a,id)=>[skills[a.skin],...(a.id===id?hunter:[dodge])]
 const spawn=[[600,420],[66,164],[1140,155],[175,605],[1120,685],[400,720]]
 const keys=new Set()
 let pointer=null,lastSignal='',lastSent=0,lastFrame=performance.now(),lastUpdate=0,signature=''
@@ -22,11 +22,11 @@ function start(){
  if(s.players.length<2)return
  note.textContent=''
  s.seeker=solo?(evade?1:0):s.players[s.round%s.players.length].id
- s.round++;s.phase='hide';s.end=Date.now()+8000;s.smoke=[];s.decoys=[];s.pin=null
+ s.round++;s.phase='hide';s.end=Date.now()+8000;s.smoke=[];s.decoys=[];s.pin=null;s.trail=[];s.sniff=0
  let k=0
  for(let a of s.players){
  let [x,y]=spawn[a.id===s.seeker?0:++k]
- Object.assign(a,{x,y,dx:1,dy:0,ix:0,iy:0,found:false,cd:[0,0,0],moving:false,scan:0,fast:0,slow:0,shield:0,invisible:0,brain:0,goal:null})
+ Object.assign(a,{x,y,dx:1,dy:0,ix:0,iy:0,found:false,z:0,vz:0,nose:0,cd:[0,0,0,0],moving:false,scan:0,fast:0,slow:0,shield:0,invisible:0,brain:0,goal:null})
  }
  sync()
 }
@@ -35,8 +35,8 @@ function finish(){
  state.phase='end';state.smoke=[];state.decoys=[];state.pin=null
 }
 function move(a,dx,dy,d){
- if(free(a.x+dx*d,a.y))a.x+=dx*d
- if(free(a.x,a.y+dy*d))a.y+=dy*d
+ if(free(a.x+dx*d,a.y,15,a.z))a.x+=dx*d
+ if(free(a.x,a.y+dy*d,15,a.z))a.y+=dy*d
 }
 function control(id,m){
  if(!active())return
@@ -53,21 +53,21 @@ function use(a,i){
  let spec=abilities(a,state.seeker)[i]
  if(!spec||a.cd[i]>0)return
  a.cd[i]=spec[1]
- if(a.id===state.seeker){
- if(i===0)a.scan=3
+ if(i&&a.id===state.seeker){
+ if(i===3)a.scan=3
  if(i===1){
  let p=[...hiders(),...state.decoys].sort((x,y)=>dist(a,x)-dist(a,y))[0]
  if(p)state.pin={x:p.x,y:p.y,ttl:4}
  }
  if(i===2)a.fast=2
- }else if(i===1)state.smoke.push({x:a.x,y:a.y,ttl:4})
+ }else if(i===1)a.fast=.85
  else switch(a.skin){
  case 0:a.fast=2.5;break
- case 1:a.invisible=3;break
- case 2:state.decoys.push({x:a.x,y:a.y,dx:a.dx,dy:a.dy,skin:a.skin,name:a.name,moving:true,ttl:4});break
- case 3:a.shield=2;break
- case 4:for(let j=0;j<23;j++)move(a,a.dx,a.dy,5);break
- case 5:if(dist(a,pursuer())<=200)pursuer().slow=3;break
+ case 1:state.smoke.push({x:a.x,y:a.y,ttl:5});break
+ case 2:a.nose=5;break
+ case 3:if(a.vz===0)a.vz=350;break
+ case 4:state.decoys.push({x:a.x,y:a.y,dx:a.dx,dy:a.dy,skin:a.skin,name:a.name,moving:true,ttl:4});break
+ case 5:a.shield=2;break
  }
 }
 function visible(a,b){
@@ -112,7 +112,7 @@ function bot(a){
  a.goal={x:target.x,y:target.y}
  if(dist(a,target)>110)use(a,2)
  }else{
- use(a,0);use(a,1)
+ use(a,3);use(a,1)
  if(state.pin)a.goal=state.pin
  if(!a.goal||dist(a,a.goal)<30)a.goal=nodes[rnd(nodes.length)]
  }
@@ -132,20 +132,27 @@ function simulate(dt){
  if(s.phase==='seek'){finish();sync();return}
  s.phase='seek';s.end=Date.now()+60000
  }
- for(let key of ['smoke','decoys'])s[key]=s[key].filter(v=>(v.ttl-=dt)>0)
+ if(s.phase==='seek'&&(s.sniff-=dt)<=0){
+ s.sniff=.32
+ for(let a of s.players)if(!a.found)s.trail.push({x:a.x,y:a.y,id:a.id,ttl:6})
+ }
+ for(let key of ['smoke','decoys','trail'])s[key]=s[key].filter(v=>(v.ttl-=dt)>0)
  if(s.pin&&(s.pin.ttl-=dt)<=0)s.pin=null
  for(let v of s.decoys)move(v,v.dx,v.dy,186*dt)
  for(let a of s.players){
  if(a.found||a===h&&s.phase==='hide')continue
- for(let k of ['fast','slow','invisible','shield','scan'])a[k]=Math.max(0,a[k]-dt)
+ for(let k of ['fast','slow','invisible','shield','scan','nose'])a[k]=Math.max(0,a[k]-dt)
  a.cd=a.cd.map(n=>Math.max(0,n-dt))
  if(solo&&a.id&&(a.brain-=dt)<=0){bot(a);a.brain=.18}
- let speed=(a===h?218:184)*(a.fast?1.55:1)*(a.slow?.48:1)*(solo&&a.id?.88:1)
+ let speed=(a===h?174:145)*(a.skin===0?1.1:1)*(a.fast?1.55:1)*(a.slow?.48:1)*(solo&&a.id?.88:1)
  a.moving=!!(a.ix||a.iy)
  move(a,a.ix,a.iy,speed*dt)
+ a.vz-=700*dt;a.z+=a.vz*dt
+ let ground=surface(a.x,a.y,15)
+ if(a.z<=ground){a.z=ground;a.vz=0}
  }
  if(s.phase==='seek'){
- for(let a of hiders())if(!a.shield&&dist(a,h)<44&&clearLine(a,h)){
+ for(let a of hiders())if(!a.shield&&Math.abs(a.z-h.z)<72&&dist(a,h)<44&&clearLine(a,h)){
  a.found=true;h.score++;beep(230)
  }
  s.decoys=s.decoys.filter(v=>dist(v,h)>44)
@@ -155,12 +162,16 @@ function simulate(dt){
 function sync(){
  function snapshot(id){
  let s=state,self=s.players.find(a=>a.id===id),lobby=s.phase==='lobby'
- return {me:id,phase:s.phase,round:s.round,seeker:s.seeker,remaining:s.end-Date.now(),
+ let dog=self.skin===2&&s.phase==='seek'&&!self.found
+ let sound=dog?s.players.filter(p=>!p.found&&p.moving&&(id===s.seeker?p.id!==id:p.id===s.seeker)&&dist(self,p)<430).sort((a,b)=>dist(self,a)-dist(self,b))[0]:null
+ let hearing=sound?{angle:Math.atan2(sound.y-self.y,sound.x-self.x),near:dist(self,sound)<180}:null
+ let trail=dog&&self.nose?s.trail.filter(p=>(id===s.seeker?p.id!==id:p.id===s.seeker)&&dist(self,p)<650):[]
+ return {hearing,trail,me:id,phase:s.phase,round:s.round,seeker:s.seeker,remaining:s.end-Date.now(),
  players:s.players.map(a=>{
- let {id,name,skin,score,found,x,y,dx,dy,cd,fast,slow,shield,scan,invisible,moving}=a
+ let {id,name,skin,score,found,x,y,dx,dy,z,nose,cd,fast,slow,shield,scan,invisible,moving}=a
  let info={id,name,skin,score,found}
- if(lobby||!visible(self,a)||found&&s.phase!=='end')return info
- return {...info,x,y,dx,dy,cd,fast,slow,shield,scan,invisible,moving}
+ if(lobby||!visible(self,a)||found&&a!==self&&s.phase!=='end')return info
+ return {...info,x,y,dx,dy,z,nose,cd,fast,slow,shield,scan,invisible,moving}
  }),smoke:lobby?[]:s.smoke.map(v=>({...v})),decoys:lobby?[]:s.decoys.filter(v=>visible(self,v)).map(v=>({...v})),pin:id===s.seeker&&!lobby?s.pin:null}
  }
  for(let [id,l] of links)if(l.open&&l.bufferSize<4)l.send(snapshot(id))

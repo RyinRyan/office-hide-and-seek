@@ -2,13 +2,8 @@ function signal(skill){
  if(!live())return
  let a=view.players.find(a=>a.id===me)
  if(a.found||view.phase==='hide'&&me===view.seeker)return
- let x=+keys.has('d')-keys.has('a'),y=+keys.has('s')-keys.has('w')
- if(pointer){
- x=pointer.x-a.x;y=pointer.y-a.y
- let d=Math.hypot(x,y)
- if(d<12)x=y=0
- else{x/=d;y/=d}
- }
+ let f=+keys.has('w')-keys.has('s'),r=+keys.has('d')-keys.has('a')
+ let x=f*Math.cos(yaw)-r*Math.sin(yaw),y=f*Math.sin(yaw)+r*Math.cos(yaw)
  const sig=x+','+y,time=performance.now()
  if(skill==null&&sig===lastSignal&&time-lastSent<240)return
  lastSignal=sig;lastSent=time
@@ -16,10 +11,10 @@ function signal(skill){
  if(state)control(me,msg);else if(hostLink?.open)hostLink.send(msg)
  if(skill!=null&&!a.cd[skill])beep(770)
 }
-const keymap={ArrowUp:'w',ArrowLeft:'a',ArrowRight:'d',ArrowDown:'s',KeyW:'w',KeyS:'s',KeyA:'a',KeyD:'d'}
+const keymap={ArrowUp:'w',ArrowLeft:'left',ArrowRight:'right',ArrowDown:'s',KeyW:'w',KeyS:'s',KeyA:'a',KeyD:'d'}
 window.addEventListener('keydown',e=>{
  if(!live()||e.ctrlKey||e.metaKey||document.querySelector('dialog').open)return
- let k=keymap[e.code],i=['KeyQ','KeyE','Space'].indexOf(e.code)
+ let k=keymap[e.code],i=['KeyQ','KeyE','Space','KeyR'].indexOf(e.code)
  if(!k&&i<0)return
  e.preventDefault()
  if(e.repeat)return
@@ -29,15 +24,24 @@ window.addEventListener('keyup',e=>{keys.delete(keymap[e.code]);signal()})
 function stopMoving(){keys.clear();pointer=null;signal()}
 window.addEventListener('blur',stopMoving)
 const board=$('scene')
-function aim(e){let r=board.getBoundingClientRect();pointer={x:(e.clientX-r.left)*1200/r.width,y:(e.clientY-r.top)*840/r.height}}
-board.onpointerdown=e=>{if(live()){board.setPointerCapture(e.pointerId);aim(e);signal()}}
-board.onpointermove=e=>{if(board.hasPointerCapture(e.pointerId))aim(e)}
-board.onlostpointercapture=stopMoving
+let yaw=0,pitch=-.08
+board.onpointerdown=e=>{if(live()){pointer=[e.clientX,e.clientY];board.setPointerCapture(e.pointerId)}}
+board.onclick=()=>{if(live()&&!document.pointerLockElement)board.requestPointerLock?.()?.catch(()=>{})}
+document.addEventListener('mousemove',e=>{
+ if(!live()||!pointer&&document.pointerLockElement!==board)return
+ yaw+=e.movementX*.0045;pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.004))
+})
+board.onlostpointercapture=()=>pointer=null
 function render(v){
+ if(v.round!==view?.round||view?.phase==='lobby'){
+ let a=v.players.find(a=>a.id===me)
+ yaw=a.x>800?Math.PI:0;pitch=-.08;keys.clear()
+ }
+ if(v.phase==='end'||v.phase==='lobby')document.exitPointerLock?.()
  v.received=performance.now();v.until=Date.now()+v.remaining
  if(view?.round===v.round)for(let a of v.players){
  let b=view.players.find(b=>b.id===a.id)
- if(b?.x!=null&&a.x!=null&&dist(a,b)<85)a.from={x:b.x,y:b.y}
+ if(b?.x!=null&&a.x!=null&&dist(a,b)<85)a.from={x:b.x,y:b.y,z:b.z}
  }
  if(view?.phase!==v.phase){beep(490);lastSignal=''}
  view=v
@@ -50,21 +54,21 @@ function render(v){
  signature=sig
  $('stage').textContent=lobby?'余晖大厦 · 26F':'第 '+v.round+' 局 · '+title
  $('timer').textContent=lobby?'● 等待开局':end?'抓到 '+caught+' / '+(players.length-1):''
- tip.textContent=lobby?'把房间链接发给同事，凑齐两人就能开始。':end?(solo?'再来挑战一次吧。':'下一局换人追捕。'):hide&&mine?'等待躲藏方先跑，倒计时结束就出发！':self.found?'被抓啦，正在观战。':'WASD / 方向键移动 · 按住地图引导 · '+(mine?'贴近自动抓捕':'绕开视线，撑到下班')
+ tip.textContent=lobby?'把房间链接发给同事，凑齐两人就能开始。':end?(solo?'再来挑战一次吧。':'下一局换人追捕。'):hide&&mine?'等待躲藏方先跑，倒计时结束就出发！':self.found?'被抓啦，正在观战。':'WASD 移动 · 鼠标或 ← → 转身 · '+(mine?'贴近自动抓捕':'绕开视线，撑到下班')
  panel.innerHTML='<h2>'+(lobby||end?title:self.found?'自由观战':mine?'你是追捕者':'你是躲藏者')+'</h2>'
  function add(tag,t,cls=''){let el=document.createElement(tag);el.textContent=t;el.className=cls;panel.append(el);return el}
  if(!solo){
- add('p','房间号 '+room+'　·　'+players.length+'/6 人')
+ add('p',(peer.token?'备用联机 · 仅链接邀请':'房间号 '+room)+'　·　'+players.length+'/6 人')
  if(lobby||end)add('button','复制邀请链接','mint').onclick=async()=>{
- let url=location.href.split('#')[0]+'#'+room
+ let url=location.href.split('#')[0]+'#'+room+(peer.token?'-'+peer.token:'')
  try{await navigator.clipboard.writeText(url);note.textContent='邀请链接已复制'}catch{note.textContent=url}
  }
  }
  $('actions').replaceChildren()
  if(live()&&!self.found){
- add('b','WASD / ↑ ↓ ← →　移动','center')
+ add('b','WASD 移动 · 鼠标转身','center')
  abilities(self,seeker).forEach(([name,cd,desc],i)=>{
- let key=['Q','E','空格'][i]
+ let key=['Q','E','空格','R'][i]
  let b=document.createElement('button');b.onclick=()=>signal(i);b.title=desc;b.dataset.label=key+' '+name
  $('actions').append(b);add('small',key+' · '+name+'　'+desc)
  })
@@ -86,14 +90,15 @@ function render(v){
 function frame(time){
  let dt=Math.min(.09,(time-lastFrame)/1000);lastFrame=time
  if(live()){
- if(time-lastSent>40)signal()
+ yaw+=(+keys.has("right")-keys.has("left"))*dt*2.5
+ if(time-lastSent>(peer?.token?85:40))signal()
  if(active()){
  while(dt>0&&active()){simulate(Math.min(.016,dt));dt-=.016}
- if(time-lastUpdate>=45){sync();lastUpdate=time}
+ if(time-lastUpdate>=(peer?.token?100:45)){sync();lastUpdate=time}
  }
  if(live()){
  let a=view.players.find(a=>a.id===me)
- $('timer').textContent=(a.slow?'减速 ':a.invisible?'隐身 ':a.fast?'疾跑 ':a.shield?'护盾 ':a.scan?'扫描 ':'◷ ')+Math.max(0,Math.ceil((view.until-Date.now())/1000))+' 秒'
+ $('timer').textContent=(a.nose?'嗅探 ':a.invisible?'隐身 ':a.fast?'疾跑 ':a.shield?'护盾 ':a.scan?'扫描 ':'◷ ')+Math.max(0,Math.ceil((view.until-Date.now())/1000))+' 秒'
  Array.from($('actions').children).forEach((b,i)=>{
  let cd=Math.ceil(a.cd[i])
  b.disabled=!!cd||view.phase==='hide'&&me===view.seeker
