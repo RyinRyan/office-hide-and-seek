@@ -54,14 +54,16 @@ function render(v){
  signature=sig
  $('stage').textContent=lobby?'余晖大厦 · 26F':'第 '+v.round+' 局 · '+title
  $('timer').textContent=lobby?'● 等待开局':end?'抓到 '+caught+' / '+(players.length-1):''
- tip.textContent=lobby?'把房间链接发给同事，凑齐两人就能开始。':end?(solo?'再来挑战一次吧。':'下一局换人追捕。'):hide&&mine?'等待躲藏方先跑，倒计时结束就出发！':self.found?'被抓啦，正在观战。':'M 导览 · WASD 移动 · 鼠标转身 · '+(mine?'贴近自动抓捕':'绕开视线，撑到下班')
+ tip.textContent=lobby?'每个邀请链接供一人使用，收到确认链接后打开即可。':end?(solo?'再来挑战一次吧。':'下一局换人追捕。'):hide&&mine?'等待躲藏方先跑，倒计时结束就出发！':self.found?'被抓啦，正在观战。':'M 导览 · WASD 移动 · 鼠标转身 · '+(mine?'贴近自动抓捕':'绕开视线，撑到下班')
  panel.innerHTML='<h2>'+(lobby||end?title:self.found?'自由观战':mine?'你是追捕者':'你是躲藏者')+'</h2>'
  function add(tag,t,cls=''){let el=document.createElement(tag);el.textContent=t;el.className=cls;panel.append(el);return el}
  if(!solo){
- add('p',(peer.token?'加密联机 · 仅链接邀请':'房间号 '+room)+'　·　'+players.length+'/6 人')
- if(lobby||end)add('button','复制邀请链接','mint').onclick=async()=>{
- let url=location.href.split('#')[0]+'#'+room+(peer.token?'-'+peer.token:'')
- try{await navigator.clipboard.writeText(url);note.textContent='邀请链接已复制'}catch{note.textContent=url}
+ add('p',players.length+' / 6 人')
+ if(!me&&(lobby||end)&&players.length<6){
+ add('button','复制邀请链接','mint').onclick=()=>peer.invite()
+ let input=add('input','')
+ input.placeholder='在这里粘贴同事的确认链接'
+ input.oninput=()=>{if(readLink(input.value.trim())?.type==='answer')peer.accept(input.value.trim())}
  }
  }
  $('actions').replaceChildren()
@@ -92,10 +94,10 @@ function frame(time){
  let dt=Math.min(.09,(time-lastFrame)/1000);lastFrame=time
  if(live()){
  yaw+=(+keys.has("right")-keys.has("left"))*dt*2.5
- if(time-lastSent>(peer?.token?85:40))signal()
+ if(time-lastSent>40)signal()
  if(active()){
  while(dt>0&&active()){simulate(Math.min(.016,dt));dt-=.016}
- if(time-lastUpdate>=(peer?.token?100:45)){sync();lastUpdate=time}
+ if(time-lastUpdate>=45){sync();lastUpdate=time}
  }
  if(live()){
  let a=view.players.find(a=>a.id===me)

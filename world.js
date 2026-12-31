@@ -150,7 +150,7 @@ let lastStep=0
 function paint(v){
  ctx.clearRect(0,0,1200,840)
  if(!gpu){label(600,420,'请在开启硬件加速的 Chrome 或 Edge 中打开游戏',gold);return}
- let now=performance.now(),t=v?Math.min(1,(now-v.received)/(peer?.token?100:48)):1
+ let now=performance.now(),t=v?Math.min(1,(now-v.received)/48):1
  let self=v?.players.find(a=>a.id===me)
  let spec=self?.found&&v.phase!=='end'
  let eye=v?interpolate(spec?v.players.find(a=>a.id===v.seeker):self,t):{x:833,y:152,z:0}
